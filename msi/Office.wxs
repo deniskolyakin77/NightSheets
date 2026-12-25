@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?define Clsid="{26F710B5-C718-4BDF-BAD8-35269F69AF60}" ?>
+  <?define AssemblyName="NightSheets.Office, Version=2.0.5.0, Culture=neutral, PublicKeyToken=null" ?>
+  <Product Id="{1EFC96F2-210A-482E-AF5B-DC9D61D1DEC2}" Name="Тёмные листы для Word и Excel"
+           Manufacturer="NightSheets" Language="1049" Codepage="1251" Version="2.0.5"
+           UpgradeCode="{CB9ABE98-D313-4C34-9529-FD0073867DDC}">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             SummaryCodepage="1251" Description="Надстройка для Word и Excel 2016, 64-разрядная версия" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="На компьютере уже установлена более новая версия надстройки." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Night.ico" SourceFile="Night.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Night.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/deniskolyakin77/NightSheets" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/deniskolyakin77/NightSheets/issues" />
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <Condition Message="Для этой надстройки требуются 64-разрядные Windows и Office.">Installed OR VersionNT64</Condition>
+    <?foreach Host in WORD;EXCEL ?>
+    <Property Id="NS$(var.Host)64">
+      <RegistrySearch Id="Locate$(var.Host)64" Root="HKLM" Key="SOFTWARE\Microsoft\Office\16.0\$(var.Host)\InstallRoot" Name="Path" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="NS$(var.Host)32">
+      <RegistrySearch Id="Locate$(var.Host)32" Root="HKLM" Key="SOFTWARE\Microsoft\Office\16.0\$(var.Host)\InstallRoot" Name="Path" Type="raw" Win64="no"/>
+    </Property>
+    <?endforeach ?>
+    <Property Id="NSC2RPLATFORM">
+      <RegistrySearch Id="CheckClickToRun" Root="HKLM" Key="SOFTWARE\Microsoft\Office\ClickToRun\Configuration" Name="Platform" Type="raw" Win64="yes"/>
+    </Property>
+    <Condition Message="Обнаружена 32-разрядная версия Office. Эта надстройка поддерживает только 64-разрядные Word и Excel.">
+      Installed OR NSWORD64 OR NSEXCEL64 OR NSC2RPLATFORM ~= "x64" OR NOT (NSWORD32 OR NSEXCEL32 OR NSC2RPLATFORM ~= "x86")
+    </Condition>
+    <!-- Preserve the five supported preferences across a major upgrade. -->
+    <?foreach Host in WORD;EXCEL ?>
+    <Property Id="NS$(var.Host)ENABLED" Secure="yes">
+      <RegistrySearch Id="Read$(var.Host)Enabled" Root="HKCU" Key="Software\NightSheets\Office\$(var.Host)" Name="Enabled" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="NS$(var.Host)STYLE" Secure="yes">
+      <RegistrySearch Id="Read$(var.Host)Style" Root="HKCU" Key="Software\NightSheets\Office\$(var.Host)" Name="Style" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="Saved$(var.Host)Enabled" Value="1"/>
+    <Property Id="Saved$(var.Host)Style" Value="0"/>
+    <SetProperty Id="Saved$(var.Host)Enabled" Value="0" Sequence="execute" After="AppSearch">NS$(var.Host)ENABLED = "#0"</SetProperty>
+    <?foreach Style in 1;2 ?>
+    <SetProperty Id="Saved$(var.Host)Style" Value="$(var.Style)" Action="Save$(var.Host)Style$(var.Style)" Sequence="execute" After="AppSearch">NS$(var.Host)STYLE = "#$(var.Style)"</SetProperty>
+    <?endforeach ?>
+    <?endforeach ?>
+    <Property Id="NSWORDGUTTERS" Secure="yes">
+      <RegistrySearch Id="ReadWordGutters" Root="HKCU" Key="Software\NightSheets\Office\Word" Name="Gutters" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="SavedWordGutters" Value="1"/>
+    <SetProperty Id="SavedWordGutters" Value="0" Sequence="execute" After="AppSearch">NSWORDGUTTERS = "#0"</SetProperty>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="NSROOT" Name="NightSheets">
+          <Directory Id="OFFICEROOT" Name="Office">
+           <Directory Id="INSTALLDIR" Name="2.0.5">
+            <Component Id="NightSheetsAddin" Guid="{633BA301-3939-48F3-8D0E-6AACBB0DBFCC}" Win64="yes">
+              <File Id="AddinFile" Name="NightSheets.Office.dll" Source="$(var.DllPath)" KeyPath="no"/>
+              <RegistryValue Root="HKCU" Key="Software\NightSheets\Office" Name="PackageVersion" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+              <RegistryKey Root="HKCU" Key="Software\NightSheets\Office" ForceDeleteOnUninstall="yes"/>
+              <RegistryKey Root="HKCU" Key="Software\NightSheets\Office\Word">
+                <RegistryValue Name="Enabled" Type="integer" Value="[SavedWORDEnabled]"/>
+                <RegistryValue Name="Style" Type="integer" Value="[SavedWORDStyle]"/>
+                <RegistryValue Name="Gutters" Type="integer" Value="[SavedWordGutters]"/>
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\NightSheets\Office\Excel">
+                <RegistryValue Name="Enabled" Type="integer" Value="[SavedEXCELEnabled]"/>
+                <RegistryValue Name="Style" Type="integer" Value="[SavedEXCELStyle]"/>
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\Classes\NightSheets.Office" ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Value="NightSheets.OfficeAddin"/>
+                <RegistryValue Key="CLSID" Type="string" Value="$(var.Clsid)"/>
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\Classes\CLSID\$(var.Clsid)" ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Value="NightSheets.OfficeAddin"/>
+                <RegistryValue Key="ProgId" Type="string" Value="NightSheets.Office"/>
+                <RegistryKey Key="InprocServer32">
+                  <RegistryValue Type="string" Value="mscoree.dll"/>
+                  <RegistryValue Name="ThreadingModel" Type="string" Value="Both"/>
+                  <RegistryValue Name="Class" Type="string" Value="NightSheets.OfficeAddin"/>
+                  <RegistryValue Name="Assembly" Type="string" Value="$(var.AssemblyName)"/>
+                  <RegistryValue Name="RuntimeVersion" Type="string" Value="v4.0.30319"/>
+                  <RegistryValue Name="CodeBase" Type="string" Value="file:///[#AddinFile]"/>
+                  <RegistryKey Key="2.0.5.0">
+                    <RegistryValue Name="Class" Type="string" Value="NightSheets.OfficeAddin"/>
+                    <RegistryValue Name="Assembly" Type="string" Value="$(var.AssemblyName)"/>
+                    <RegistryValue Name="RuntimeVersion" Type="string" Value="v4.0.30319"/>
+                    <RegistryValue Name="CodeBase" Type="string" Value="file:///[#AddinFile]"/>
+                  </RegistryKey>
+                </RegistryKey>
+                <RegistryKey Key="Implemented Categories\{62C8FE65-4EBB-45E7-B440-6E39B2CDBF29}" ForceCreateOnInstall="yes"/>
+              </RegistryKey>
+              <?foreach App in Word;Excel ?>
+              <RegistryKey Root="HKCU" Key="Software\Microsoft\Office\$(var.App)\Addins\NightSheets.Office" ForceDeleteOnUninstall="yes">
+                <RegistryValue Name="FriendlyName" Type="string" Value="Тёмные листы"/>
+                <RegistryValue Name="Description" Type="string" Value="Тёмный фон рабочей области $(var.App) без изменения оформления документа."/>
+                <RegistryValue Name="LoadBehavior" Type="integer" Value="3"/>
+                <RegistryValue Name="CommandLineSafe" Type="integer" Value="0"/>
+              </RegistryKey>
+              <?endforeach ?>
+              <RemoveFolder Id="RemoveVersion" Directory="INSTALLDIR" On="uninstall"/>
+              <RemoveFolder Id="RemoveOffice" Directory="OFFICEROOT" On="uninstall"/>
+              <RemoveFolder Id="RemoveRoot" Directory="NSROOT" On="uninstall"/>
+            </Component>
+           </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="Тёмные листы" Level="1" Absent="disallow" AllowAdvertise="no">
+      <ComponentRef Id="NightSheetsAddin"/>
+    </Feature>
+    <Binary Id="AppIcon" SourceFile="Night.ico" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes"/>
+      <TextStyle Id="NSTitle" FaceName="Segoe UI" Size="14" Bold="yes" Red="22" Green="56" Blue="82"/>
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
+      <Property Id="WixUI_Mode" Value="Minimal"/>
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="PrepareDlg"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ResumeDlg"/>
+      <DialogRef Id="UserExit"/>
+      <Dialog Id="InstallNightSheets" Width="370" Height="230" Title="Установка надстройки">
+        <Control Id="Install" Type="PushButton" X="193" Y="198" Width="82" Height="19" Default="yes" Text="Установить">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="281" Y="198" Width="70" Height="19" Cancel="yes" Text="Отмена">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Logo" Type="Icon" IconSize="48" X="18" Y="14" Width="38" Height="38" Text="AppIcon" FixedSize="yes"/>
+        <Control Id="Header" Type="Text" X="64" Y="13" Width="280" Height="21" Text="{\NSTitle}Тёмные листы"/>
+        <Control Id="Sub" Type="Text" X="64" Y="36" Width="288" Height="15" Text="Word и Excel 2016   /   64-разрядная версия   /   2.0.5"/>
+        <Control Id="Top" Type="Line" X="18" Y="59" Width="333" Height="1"/>
+        <Control Id="Info" Type="Text" X="18" Y="70" Width="333" Height="36" Text="В Word и Excel кнопка «Тёмный лист» находится на вкладках «Главная» и «Вид». На вкладке «Вид» можно выбрать оттенок. Цвета в самом файле и при печати сохраняются."/>
+        <Control Id="User" Type="Text" X="18" Y="108" Width="333" Height="25" Text="Для установки или обновления нажмите «Установить» внизу окна. Надстройка будет доступна для вашей учётной записи."/>
+        <Control Id="Restart" Type="Text" X="18" Y="141" Width="333" Height="40" Text="В открытых окнах продолжит работать прежняя версия. Когда закончите работу, сохраните документы и закройте все окна Word и Excel. При следующем запуске загрузится новая версия."/>
+        <Control Id="Bottom" Type="Line" X="18" Y="185" Width="333" Height="1"/>
+      </Dialog>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+      <InstallUISequence>
+        <Show Dialog="InstallNightSheets" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common"/>
+  </Product>
+</Wix>

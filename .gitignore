@@ -1,0 +1,23 @@
+# Local compiler and WiX output
+*.dll
+*.pdb
+*.exe
+*.msi
+*.wixobj
+*.wixpdb
+*.nupkg
+/msi/wix/
+/tools/Night-*.png
+/tools/Night.ico
+*.log
+*.docx
+*.xlsx
+*.pdf
+
+# Local developer files
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+[Dd]esktop.ini
